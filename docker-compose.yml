@@ -1,0 +1,30 @@
+services:
+  backend:
+    image: idurar-backend:latest
+    container_name: idurar-backend
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env
+    environment:
+      NODE_ENV: production
+      DATABASE: mongodb://idurar-mongodb:27017/idurar_erp_crm
+    ports:
+      - "127.0.0.1:8889:8888"
+    networks:
+      - idurar-network
+
+  frontend:
+    image: idurar-frontend:latest
+    container_name: idurar-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "3001:8080"
+    networks:
+      - idurar-network
+
+networks:
+  idurar-network:
+    external: true
+    name: idurar-network

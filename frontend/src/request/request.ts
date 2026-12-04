@@ -351,7 +351,8 @@ const request = {
 
   setupStatus: async (): Promise<ApiResponse> => {
     try {
-      const response = await axios.get(API_BASE_URL + 'setup/status');
+      includeToken();
+      const response = await axios.get('setup/status');
       return response.data;
     } catch (error) {
       // Don't show notifications for status checks
@@ -361,7 +362,7 @@ const request = {
 
   setup: async ({ jsonData }: { jsonData: Record<string, unknown> }): Promise<ApiResponse> => {
     try {
-      const response = await axios.post(API_BASE_URL + 'setup', jsonData);
+      const response = await axios.post('setup', jsonData);
       successHandler(response, {
         notifyOnSuccess: true,
         notifyOnFailed: true,

@@ -1,7 +1,8 @@
 import { cp, mkdir } from 'node:fs/promises';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const backendDir = path.resolve(import.meta.dirname, '..');
+const backendDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const distDir = path.join(backendDir, 'dist');
 
 const assets = [
