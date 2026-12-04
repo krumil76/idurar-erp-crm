@@ -12,8 +12,11 @@ RUN node node_modules/typescript/lib/tsc.js -p tsconfig.build.json && node scrip
 
 FROM node:20.9.0-bookworm-slim AS production
 
-RUN npm install -g npm@10.9.11
-
+RUN npm install -g npm@10.9.11 \
+    && mkdir -p /tmp/cross-spawn-fix \
+    && npm install --prefix /tmp/cross-spawn-fix --no-save cross-spawn@7.1.2 \
+    && cp -a /tmp/cross-spawn-fix/node_modules/cross-spawn /usr/local/lib/node_modules/npm/node_modules/ \
+    && rm -rf /tmp/cross-spawn-fix
 RUN apt-get update \
     && apt-get upgrade -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
