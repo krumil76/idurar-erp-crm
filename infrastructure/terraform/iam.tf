@@ -36,7 +36,7 @@ resource "aws_iam_role" "github_actions" {
       Condition = {
         StringEquals = {
           "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
-          "token.actions.githubusercontent.com:sub" = "repo:krumil76/idurar-erp-crm:ref:refs/heads/master"
+          "token.actions.githubusercontent.com:sub" = "repo:krumil76@148176993/idurar-erp-crm@1483098815:ref:refs/heads/master"
         }
       }
     }]
