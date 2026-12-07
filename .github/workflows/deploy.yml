@@ -55,7 +55,7 @@ jobs:
           docker compose -f docker-compose.yml -f "$OVERRIDE" up -d --no-deps backend frontend
 
           for i in $(seq 1 30); do
-            if curl -fsS http://127.0.0.1:3001/api/setup/status >/dev/null; then
+            if curl -fsS http://127.0.0.1/api/setup/status >/dev/null; then
               echo "IDURAR deployment and API health check successful"
               exit 0
             fi
