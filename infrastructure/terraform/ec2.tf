@@ -19,7 +19,7 @@ resource "aws_iam_role_policy_attachment" "ssm" {
 }
 
 resource "aws_instance" "idurar" {
-  ami                         = data.aws_ami.ubuntu.id
+  ami                         = "ami-0b01ed713590ef077"
   instance_type               = "t3a.medium"
   subnet_id                   = aws_subnet.public.id
   vpc_security_group_ids      = [aws_security_group.idurar.id]

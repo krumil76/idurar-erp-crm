@@ -1,0 +1,114 @@
+name: Deploy to AWS EC2
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [master]
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy IDURAR
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'master' && github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      EC2_INSTANCE_ID: ${{ vars.EC2_INSTANCE_ID }}
+      IMAGE_TAG: ${{ github.event.workflow_run.head_sha }}
+
+    steps:
+      - name: Configure AWS credentials using OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Deploy images on EC2 using SSM
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          cat > deploy-command.sh <<'REMOTE'
+          set -eu
+
+          cd /home/ssm-user/idurar-deploy
+
+          OVERRIDE=/tmp/idurar-compose-override.yml
+          trap 'rm -f "$OVERRIDE"' EXIT
+
+          cat > "$OVERRIDE" <<'COMPOSE'
+          services:
+            backend:
+              image: ghcr.io/krumil76/idurar-backend:__IMAGE_TAG__
+            frontend:
+              image: ghcr.io/krumil76/idurar-frontend:__IMAGE_TAG__
+          COMPOSE
+
+          docker compose -f docker-compose.yml -f "$OVERRIDE" pull backend frontend
+
+          docker compose -f docker-compose.yml -f "$OVERRIDE" up -d --no-deps backend frontend
+
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3001/api/setup/status >/dev/null; then
+              echo "IDURAR deployment and API health check successful"
+              exit 0
+            fi
+            sleep 5
+          done
+
+          echo "Health check failed"
+          docker compose -f docker-compose.yml -f "$OVERRIDE" ps
+          exit 1
+          REMOTE
+
+          sed -i "s/__IMAGE_TAG__/${IMAGE_TAG}/g" deploy-command.sh
+
+          COMMANDS=$(jq -n --rawfile cmd deploy-command.sh '{commands: [$cmd]}')
+
+          COMMAND_ID=$(aws ssm send-command \
+            --region "$AWS_REGION" \
+            --instance-ids "$EC2_INSTANCE_ID" \
+            --document-name "AWS-RunShellScript" \
+            --parameters "$COMMANDS" \
+            --comment "IDURAR deployment ${IMAGE_TAG}" \
+            --query 'Command.CommandId' \
+            --output text)
+
+          echo "SSM Command ID: $COMMAND_ID"
+
+          STATUS="Pending"
+
+          for attempt in $(seq 1 60); do
+            RESULT=$(aws ssm get-command-invocation \
+              --region "$AWS_REGION" \
+              --command-id "$COMMAND_ID" \
+              --instance-id "$EC2_INSTANCE_ID" \
+              --output json 2>/dev/null || true)
+
+            if [ -n "$RESULT" ]; then
+              STATUS=$(echo "$RESULT" | jq -r '.Status')
+            fi
+
+            case "$STATUS" in
+              Success)
+                echo "$RESULT" | jq -r '.StandardOutputContent'
+                echo "Deployment successful"
+                exit 0
+                ;;
+              Failed|Cancelled|TimedOut)
+                echo "$RESULT" | jq '{Status,StandardOutputContent,StandardErrorContent}'
+                exit 1
+                ;;
+            esac
+
+            sleep 10
+          done
+
+          echo "Deployment timed out. SSM Command ID: $COMMAND_ID"
+          exit 1
