@@ -44,15 +44,13 @@ jobs:
 
           cat > "$OVERRIDE" <<'COMPOSE'
           services:
-            backend:
-              image: ghcr.io/krumil76/idurar-backend:__IMAGE_TAG__
             frontend:
               image: ghcr.io/krumil76/idurar-frontend:__IMAGE_TAG__
           COMPOSE
 
-          docker compose -f docker-compose.yml -f "$OVERRIDE" pull backend frontend
+          docker compose -f docker-compose.yml -f "$OVERRIDE" pull frontend
 
-          docker compose -f docker-compose.yml -f "$OVERRIDE" up -d --no-deps backend frontend
+          docker compose -f docker-compose.yml -f "$OVERRIDE" up -d --no-deps frontend
 
           for i in $(seq 1 30); do
             if curl -fsS http://127.0.0.1/api/setup/status >/dev/null; then
